@@ -110,6 +110,23 @@ if (session) {
 
 In demo mode every card is silent.
 
+## Play on the game's own address
+
+A first-party game can also be played at its own address, with no iframe and no account,
+and let the player connect to memdecks to keep their progress:
+
+```ts
+const bridge = await initGame({
+  standalone: { gameId: "my-game", bar: { title: "My Game" } },
+});
+await bridge.saveProgress({ slot: "el", state: { level: 4 } }); // in the iframe or once connected
+```
+
+`bridge.connect()` signs the player in on memdecks and comes back with a game token that
+renews itself. Until then the progress methods answer `not_connected`; keep progress in the
+browser and merge it when `bridge.connectOutcome === "connected"`. See
+[UPGRADING.md](UPGRADING.md#a-game-on-its-own-address-07-client).
+
 ## Building with an AI agent
 
 [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) describe the contract for coding agents,
@@ -122,6 +139,7 @@ npm install
 npm run build      # builds the three packages in dependency order
 node smoke.mjs     # runtime smoke test
 node examples/speed-match/smoke.mjs
+node packages/mp-client/smoke-standalone.mjs   # standalone mode of mp-client
 ```
 
 Release notes are in [UPGRADING.md](UPGRADING.md) and each package's `CHANGELOG.md`.

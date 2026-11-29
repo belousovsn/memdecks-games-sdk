@@ -8,6 +8,7 @@ mixed versions across the three parties (host, runtime, game) interoperate.
 
 | Package | Version | What's new |
 | --- | --- | --- |
+| `@memdecks/mp-client` | 0.7.0 | Standalone mode: `initGame({ standalone })`, connect to memdecks from the game's own address, the memdecks bar, progress and stats methods that work in and out of the iframe |
 | `@memdecks/mp-client` | 0.6.0 | Demo mode `initGame({ demo })` with `DEMO_CARDS`; `session.targetLang` / `uiLocale` / `explanationLang` |
 | `@memdecks/mp-client` | 0.5.0 | `createCardAudio` plays a word by text and language: `audio.play({ text, lang })` |
 | `@memdecks/mp-types` | 0.6.0 | Card meaning: `Card.senseKey/senseGloss/sourceLemma`, `CardTranslation.senseKey/briefGloss`, `ctx.translateSenses` |
@@ -26,6 +27,36 @@ mixed versions across the three parties (host, runtime, game) interoperate.
 
 (0.3.x on runtime/types — the `/matches/:id/status` route and the `PROTOCOL_VERSION`
 handshake marker — is folded into these notes.)
+
+## A game on its own address (0.7 client)
+
+A first-party game can be played at its own address with no account, and connect to
+memdecks when the player wants their progress kept (ADR 0003 in the Translator repo).
+Opt in with `standalone`; nothing changes for a game that does not pass it.
+
+```ts
+const bridge = await initGame({
+  standalone: { gameId: "words-tree-builder", bar: { title: "Word Trees" } },
+});
+
+if (bridge.mode === "standalone" && !bridge.connected) {
+  // Play on your own content or sample cards; keep progress in your own browser storage.
+}
+
+if (bridge.connectOutcome === "connected") {
+  const remote = await bridge.loadProgress(slot);
+  const merged = merge(readLocal(slot), remote.ok ? remote.save?.state : undefined);
+  await bridge.saveProgress({ slot, state: merged, baseUpdatedAt: remote.ok ? remote.save?.updatedAt ?? null : null });
+}
+```
+
+- The game must be `trust: "first-party"` in the platform registry; memdecks returns the
+  player to the registry's `url`, so test builds pass `platformUrl: "https://test.memdecks.com"`.
+- The platform does not read your save, so merging the browser copy with it is yours.
+- Without a host there is no study language: let the player pick one, and pass it as
+  `lang` to `getStats` / `setStats` for language-scoped stats.
+- The progress and stats methods replace hand-written `game:load-progress` /
+  `game:get-stats` messages in the iframe too.
 
 ## Audio for a word the player has no card for (0.5 client)
 

@@ -3,6 +3,30 @@
 All notable changes to the browser-side helper are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 — 2026-11-29
+
+### Added
+- Standalone mode for a game played on its own address (ADR 0003 in the Translator repo,
+  Translator#848). `initGame({ standalone: { gameId, platformUrl?, bar? } })`:
+  - `bridge.mode` is `"host"` in the memdecks iframe, `"standalone"` on the game's own
+    address, `"none"` otherwise.
+  - `bridge.connect()` sends the player to `<platform>/connect` with a PKCE challenge.
+    On the way back the SDK checks `state`, exchanges the one-time code for a 15-minute
+    game token and a renewal credential, and removes the code from the address bar.
+    `bridge.connectOutcome` is `"connected"`, `"cancelled"` or `"failed"` on that load.
+  - The token renews itself a minute before it runs out and is written into
+    `session.gameToken`, with `onTokenRefresh` called as in the iframe. Tabs renew one at a
+    time under a Web Lock, because the platform revokes a credential that is used twice.
+  - `bridge.disconnect()` signs the game out on this device.
+  - `bar: { title }` shows the small memdecks bar: "<title> by memdecks", a link to the
+    other games, and the connect or sign-out action. It is never shown in the iframe.
+- `bridge.loadProgress / saveProgress / clearProgress / getStats / setStats` work the same
+  in the iframe (bridge messages to the host) and on the game's own address once connected
+  (platform API with the game token). Before connecting they answer
+  `{ ok: false, error: "not_connected" }`.
+- `StandaloneAuth`, `mountMemdecksBar` and `tokenSubject` are exported for games that draw
+  their own UI.
+
 ## 0.6.0 — 2026-11-08
 
 ### Added
