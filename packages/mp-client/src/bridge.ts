@@ -4,6 +4,10 @@
  * Call `initGame()` on mount: it sends `game:ready`, waits for `translator:init`,
  * keeps handling `translator:token_refresh`, and exposes `close()` / `reportResult()`.
  * Works standalone too (no host): resolves with `session: null` after a short timeout.
+ *
+ * On the game's own address, `initGame({ standalone: { gameId } })` adds the memdecks
+ * connection (#848): `connect()` signs the player in on memdecks, the session then carries a
+ * game token that renews itself, and the progress and stats methods reach the platform.
  */
 import {
   PROTOCOL_VERSION,
@@ -15,6 +19,9 @@ import {
   type TranslatorTokenRefreshMessage,
 } from "@memdecks/mp-types";
 import { DEMO_CARDS, type DemoOptions } from "./demo";
+import { mountMemdecksBar, type BarOptions } from "./bar";
+import { apiData, hostData, offlineData, type PlatformData } from "./platform";
+import { StandaloneAuth, tokenSubject, type ConnectOutcome } from "./standalone";
 
 /** Resolved identity + handoff the host handed down. */
 export interface GameSession {
@@ -38,6 +45,17 @@ export interface GameSession {
   explanationLang?: string;
   /** Set when the game runs outside the site with `initGame({ demo })`. */
   demo?: { cards: Card[] };
+  /** Set on the game's own address when the player has connected to memdecks. */
+  standalone?: { gameId: string };
+}
+
+export interface StandaloneOptions {
+  /** The game's registry name on memdecks, e.g. `"words-tree-builder"`. */
+  gameId: string;
+  /** Default `https://memdecks.com`. A test build points at `https://test.memdecks.com`. */
+  platformUrl?: string;
+  /** Show the memdecks bar with this title. Omit to draw your own with `connect()`. */
+  bar?: BarOptions;
 }
 
 export interface InitOptions {
@@ -53,9 +71,29 @@ export interface InitOptions {
   onTokenRefresh?: (tokens: { accessToken?: string; gameToken?: string }) => void;
   /** Origin to post messages to the parent with. Default "*". */
   parentOrigin?: string;
+  /**
+   * Let a player on the game's own address connect to memdecks. Ignored in the iframe.
+   * Before connecting, `session` is the demo session (with `demo`) or `null`.
+   */
+  standalone?: StandaloneOptions;
 }
 
-export interface TranslatorBridge {
+export interface TranslatorBridge extends PlatformData {
+  /** `host`: in the memdecks iframe. `standalone`: on the game's own address with
+   *  `standalone` options. `none`: no host and no standalone options. */
+  mode: "host" | "standalone" | "none";
+  /** Standalone only: the player is connected to memdecks on this device. */
+  connected: boolean;
+  /**
+   * Standalone only: what the return from memdecks brought on this page load. On
+   * `"connected"`, merge the progress kept in the browser with `loadProgress()` and save the
+   * result. `"cancelled"` and `"failed"` leave the game as it was.
+   */
+  connectOutcome: ConnectOutcome | null;
+  /** Standalone only: go to memdecks to sign in. The page navigates away and comes back. */
+  connect(): Promise<void>;
+  /** Standalone only: sign the game out on this device. Browser progress stays. */
+  disconnect(): Promise<void>;
   /** The init session, or `null` when running standalone with no host. */
   session: GameSession | null;
   /** Tell the host to close the game overlay. */
@@ -98,7 +136,13 @@ function demoSession(demo: true | DemoOptions): GameSession {
 
 export async function initGame(options: InitOptions = {}): Promise<TranslatorBridge> {
   const noop: TranslatorBridge = {
+    ...offlineData(),
     session: null,
+    mode: "none",
+    connected: false,
+    connectOutcome: null,
+    async connect() {},
+    async disconnect() {},
     close() {},
     reportResult() {},
     rematch() {},
@@ -160,13 +204,52 @@ export async function initGame(options: InitOptions = {}): Promise<TranslatorBri
   }, timeoutMs);
 
   session = await sessionReady;
+  const fromHost = session !== null;
+
+  let mode: TranslatorBridge["mode"] = fromHost ? "host" : "none";
+  let data: PlatformData = fromHost ? hostData(post) : offlineData();
+  let auth: StandaloneAuth | null = null;
+  let connectOutcome: ConnectOutcome | null = null;
+
+  if (!fromHost && !inIframe && options.standalone) {
+    mode = "standalone";
+    const standalone = options.standalone;
+    const standaloneAuth = new StandaloneAuth(standalone.gameId, standalone.platformUrl);
+    auth = standaloneAuth;
+    connectOutcome = await standaloneAuth.completeConnect();
+    const token = standaloneAuth.connected ? await standaloneAuth.token() : null;
+    if (token) {
+      const connectedSession: GameSession = {
+        apiBase: standaloneAuth.platformUrl,
+        gameToken: token,
+        standalone: { gameId: standalone.gameId },
+      };
+      const userId = tokenSubject(token);
+      if (userId) connectedSession.userId = userId;
+      session = connectedSession;
+      data = apiData({ apiBase: standaloneAuth.platformUrl, gameId: standalone.gameId, token: () => standaloneAuth.token() });
+      keepTokenFresh(standaloneAuth, connectedSession, options.onTokenRefresh);
+    }
+  }
+
   if (!session && options.demo) {
     session = demoSession(options.demo);
     console.info("[mp-client] no memdecks host answered, running in demo mode with sample cards");
   }
 
-  return {
+  const connected = mode === "standalone" && session?.standalone !== undefined;
+  const bridge: TranslatorBridge = {
+    ...data,
     session,
+    mode,
+    connected,
+    connectOutcome,
+    async connect() {
+      await auth?.connect();
+    },
+    async disconnect() {
+      await auth?.disconnect();
+    },
     close() {
       post({ type: "game:close" });
     },
@@ -177,4 +260,42 @@ export async function initGame(options: InitOptions = {}): Promise<TranslatorBri
       post({ type: "game:rematch" });
     },
   };
+
+  const bar = options.standalone?.bar;
+  if (mode === "standalone" && auth && bar) {
+    const standaloneAuth = auth;
+    mountMemdecksBar(bar, {
+      platformUrl: standaloneAuth.platformUrl,
+      connected,
+      connect: () => standaloneAuth.connect(),
+      // The game restarts unconnected; what it kept in the browser stays.
+      disconnect: async () => {
+        await standaloneAuth.disconnect();
+        window.location.reload();
+      },
+    });
+  }
+  return bridge;
+}
+
+/** Renews the token a minute before it runs out and writes it into the session, as the
+ *  host's `translator:token_refresh` does in the iframe. */
+function keepTokenFresh(
+  auth: StandaloneAuth,
+  session: GameSession,
+  onTokenRefresh: InitOptions["onTokenRefresh"],
+): void {
+  const schedule = () => {
+    const wait = Math.max(5_000, auth.tokenExpiresAt - Date.now() - 90_000);
+    window.setTimeout(async () => {
+      const token = await auth.token();
+      if (!token) return;
+      if (token !== session.gameToken) {
+        session.gameToken = token;
+        onTokenRefresh?.({ gameToken: token });
+      }
+      schedule();
+    }, wait);
+  };
+  schedule();
 }
