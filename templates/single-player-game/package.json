@@ -11,7 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@memdecks/mp-client": "^0.6.0"
+    "@memdecks/mp-client": "^0.8.0"
   },
   "devDependencies": {
     "typescript": "^5.3.3",

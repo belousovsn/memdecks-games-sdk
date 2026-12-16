@@ -18,7 +18,8 @@ export { loadEnv } from "./env";
 export type { RuntimeEnv } from "./env";
 export { createTicketVerifier } from "./auth";
 export type { TicketVerifier } from "./auth";
-export { defaultCardProvider, normalizeCardRow } from "./cards";
+// `normalizeCardRow` now lives in @memdecks/mp-types and is re-exported below.
+export { defaultCardProvider } from "./cards";
 export type { CardProvider, CardProviderArgs } from "./cards";
 export { defaultTranslateProvider, defaultTranslateSensesProvider, senseRequestFor } from "./translate";
 export type { TranslateProvider, TranslateProviderArgs, TranslateSensesProvider } from "./translate";

@@ -3,6 +3,23 @@
 All notable changes to the browser-side helper are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 — 2026-12-17
+
+### Fixed
+- `fetchUserCards` returns real `Card`s. It used to return the rows of `/api/cards` as they
+  are (`source_word`, `target_word`, ...), although its type promised `Card[]`, so a game that
+  read `card.translations[lang]` crashed for a signed-in player. Rows are now normalized with
+  `normalizeCardRow`, the same function the runtime uses, and `session.explanationLang` is
+  passed as the base language for a pair without English. A row that is already a `Card`
+  passes through unchanged; a row without a usable pair is dropped.
+
+### Changed
+- Bumped `@memdecks/mp-types` to `^0.8.0`.
+
+### Migration
+- A game that read row fields (`target_word`, `source_lang`) from `fetchUserCards` reads
+  `card.translations[lang].word` and `card.prompt ?? card.english` instead.
+
 ## 0.7.0 — 2026-11-29
 
 ### Added
