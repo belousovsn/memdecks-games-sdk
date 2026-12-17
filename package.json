@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @memdecks/mp-types && npm run build -w @memdecks/mp-runtime && npm run build -w @memdecks/mp-client",
+    "release": "node scripts/release.mjs",
     "clean": "node -e \"require('fs').rmSync('packages',{recursive:true,force:true,filter:p=>p.endsWith('dist')})\" || true"
   },
   "devDependencies": {
