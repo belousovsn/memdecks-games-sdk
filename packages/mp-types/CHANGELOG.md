@@ -3,6 +3,16 @@
 All notable changes to the shared contracts package are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 — 2026-12-17
+
+Additive; `PROTOCOL_VERSION` remains `1`.
+
+### Added
+- `normalizeCardRow(row, { baseLanguage })`, `normalizeCardRows(data, { baseLanguage })`,
+  `isCard` and the `ApiCardRow` / `NormalizeCardOptions` types, moved here from
+  `mp-runtime` so that `mp-client` uses the same row → `Card` conversion. The package now
+  holds this one pure function besides types and const maps; it has no dependencies.
+
 ## 0.7.0 — 2026-10-07
 
 Cards of a pair without English (Translator-app#565). Additive; `PROTOCOL_VERSION`

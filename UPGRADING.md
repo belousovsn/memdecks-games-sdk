@@ -8,6 +8,9 @@ mixed versions across the three parties (host, runtime, game) interoperate.
 
 | Package | Version | What's new |
 | --- | --- | --- |
+| `@memdecks/mp-client` | 0.8.0 | Fix: `fetchUserCards` returns `Card`s, not raw `/api/cards` rows |
+| `@memdecks/mp-types` | 0.8.0 | `normalizeCardRow` / `normalizeCardRows` (moved from the runtime) |
+| `@memdecks/mp-runtime` | 0.9.0 | Uses `normalizeCardRow` from `mp-types`; no behavior change |
 | `@memdecks/mp-client` | 0.7.0 | Standalone mode: `initGame({ standalone })`, connect to memdecks from the game's own address, the memdecks bar, progress and stats methods that work in and out of the iframe |
 | `@memdecks/mp-client` | 0.6.0 | Demo mode `initGame({ demo })` with `DEMO_CARDS`; `session.targetLang` / `uiLocale` / `explanationLang` |
 | `@memdecks/mp-client` | 0.5.0 | `createCardAudio` plays a word by text and language: `audio.play({ text, lang })` |

@@ -3,6 +3,14 @@
 All notable changes to the game session engine are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.9.0 — 2026-12-17
+
+### Changed
+- `normalizeCardRow` moved to `@memdecks/mp-types`. The runtime still exports it (through
+  its re-export of the contracts), so `import { normalizeCardRow } from "@memdecks/mp-runtime"`
+  keeps working. Behavior is unchanged.
+- Bumped `@memdecks/mp-types` to `^0.8.0`.
+
 ## 0.8.0 — 2026-10-07
 
 Cards of a pair without English (Translator-app#565).
